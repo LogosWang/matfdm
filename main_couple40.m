@@ -3,7 +3,7 @@
 clearvars; clear rhs_aks;
 
 p = build_p(1e-7);
-p.dose  = 40;
+p.dose  = 41;
 % p.t_end = p.dose / p.dose_rate;     % 4e8 s
 p.t_end = 40*365*24*60*60;
 p.dose_rate = p.dose / p.t_end;

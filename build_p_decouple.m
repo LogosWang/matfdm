@@ -114,7 +114,16 @@ p.interface_mode = 'aziz';
 % 每个元素单独一个 rearrange 速度, 顺序 [Cr Fe Ni Si] (与 rhs_aks 里 c_int/R_ox 的列序一致):
 %   λ_i = s/(s + v_rearr_i)。某元素 = Inf 即该元素不俘获 (旧行为); = 0 即该元素全俘获。
 % 标量仍兼容 (rhs_aks 会展开成四个相同值)。待标定。
+% p.v_rearr = [1e-12, 1e-12, 2e-6, 1e-12];   % nm/s, [Cr Fe Ni Si]
+% % 扫掠速率 s 的定义: 'max'        = max_i R_i^ox/c_i (只看氧化需求, 旧定义)
+% %                    'consistent' = 迭代到与最终总消耗 (氧化 + 俘获) 定义的界面速度一致,
+% %                                   s*C = Σ_i [R_i + λ_i(s)*(s*c_i - R_i)_+], 根在 [ΣR/C, max R/c] 内
+% p.aziz_sweep = 'consistent';
 p.v_rearr = [1e-7, 1e-7, 1.5e-5, 1e-7];   % nm/s, [Cr Fe Ni Si]
+% 扫掠速率 s 的定义: 'max'        = max_i R_i^ox/c_i (只看氧化需求, 旧定义)
+%                    'consistent' = 迭代到与最终总消耗 (氧化 + 俘获) 定义的界面速度一致,
+%                                   s*C = Σ_i [R_i + λ_i(s)*(s*c_i - R_i)_+], 根在 [ΣR/C, max R/c] 内
+p.aziz_sweep = 'max';
 % ---- 沿 GB 的金属扩散加速 (rhs_aks 里的 fGB 旋钮) ----
 % 氧化段 GB 列 i=1 上各元素沿 y 以 D_i^GB = fGB*D_iV*V_DBC (热平衡 V) 扩散, 散度进 J_r 与晶格速度。
 % 辐照段由 run_ckpt_decouple 强制 fGB=0。=0 即关闭。待标定。

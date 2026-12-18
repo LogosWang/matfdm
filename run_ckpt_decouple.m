@@ -89,7 +89,7 @@ if isfile(ckpt)
     % 数值参数不随 checkpoint 冻结: 用当前 build_p_* 的值覆盖存档里的旧值。
     % (opts 本来就是用新 p 重建的; 这里同步的是 rhs_aks 直接读的那些字段。)
     % closure/tolMu 也同步: 目录已按 closure 分开, 同一目录下的存档必然是同一闭合。
-    for f = {'logfloor_C','atol_def','closure','tolMu','interface_mode'}
+    for f = {'logfloor_C','atol_def','closure','tolMu','interface_mode','aziz_sweep'}
         if isfield(p, f{1}), p1.(f{1}) = p.(f{1});  p2.(f{1}) = p.(f{1});  end
     end
     fprintf('[resume] 氧化段从窗 %d/%d 续算 (dose=%g dpa)\n', kstart, nS, p.dose);

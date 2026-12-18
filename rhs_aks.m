@@ -99,6 +99,10 @@ J_r_Ni = zeros(ny, 1);
 %        1×4 向量按 [Cr Fe Ni Si] 排 (标量则四元素同值)。扫掠速率 s 仍是全元素共用的一个。
 %        游离物的 λ_i 份被俘获 (一并从金属场消耗), (1-λ_i) 份被界面 rearrange 推回金属。
 %        v_r,i >> s: λ_i→0 该元素不俘获 (= 旧行为, Inf 完全还原);  v_r,i << s: λ_i→1 全俘获。
+% 第二步的另一种定义 p.aziz_sweep = 'consistent' (缺省 'max' = 上面的旧定义):
+%        s 迭代到与最终总消耗定义的界面速度一致,  s*C = Σ_i [R_i + λ_i(s)*max(s*c_i - R_i, 0)],
+%        C = Σ_i c_i。根唯一且在 [ΣR_i/C, max_i R_i/c_i] 内: 不俘获 (v_r→∞) 时 = 总氧化消耗速度,
+%        全俘获 (v_r→0) 时 = 旧定义 max_i R_i/c_i。此时 s*C 正好是 lattice_velocity_x 里的 -ΣJ_r。
 % 俘获量与 J_r 同货币加进各元素的汇, 于是 dsolutedt 与 lattice_velocity_x 自动带上,
 % 质量守恒机制与氧化消耗相同。俘获的金属只从金属场移除, 不进入氧化物厚度 (未追踪)。
 % 模式开关 p.interface_mode (build_p_decouple):
@@ -121,7 +125,16 @@ if use_aziz
     if any(isfinite(v_r))
         c_int = [CCr(:,1), CFe(:,1), CNi(:,1), CSi(:,1)];           % ny×4
         R_ox  = max(-[J_r_Cr, J_r_Fe, J_r_Ni, J_r_Si], 0);          % ny×4, 氧化消耗
-        s_sw  = max(R_ox ./ max(c_int, p.epsC), [], 2);             % ny×1, 扫掠速率
+        s_max = max(R_ox ./ max(c_int, p.epsC), [], 2);             % ny×1, 只按氧化需求的扫掠速率
+        if isfield(p,'aziz_sweep') && ~isempty(p.aziz_sweep), sweep = p.aziz_sweep; else, sweep = 'max'; end
+        switch sweep
+            case 'max'          % 旧定义: s = max_i R_i/c_i
+                s_sw = s_max;
+            case 'consistent'   % 自洽: s 等于最终总消耗 (氧化 + 俘获) 定义的界面速度
+                s_sw = aziz_sweep_consistent(R_ox, c_int, v_r, s_max);
+            otherwise
+                error('rhs_aks:aziz_sweep', 'p.aziz_sweep 必须是 ''max'' / ''consistent'', 现在是 ''%s''', sweep);
+        end
         lam   = s_sw ./ max(s_sw + v_r, realmin);                   % ny×4, s=0 或 v_r=Inf 时 λ=0
         capt  = lam .* max(s_sw .* c_int - R_ox, 0);                % ny×4, 被俘获的游离物
         J_r_Cr = J_r_Cr - capt(:,1);
@@ -284,4 +297,23 @@ if any(~isfinite(dydt))
         min(CCr(:)), min(CFe(:)), min(CNi(:)), min(CSi(:)), min(CO(:)), ...
         min(V(:)), min(I(:)));
 end
+end
+
+function s = aziz_sweep_consistent(R, c, v_r, s_hi)
+% 自洽界面扫掠速率 (每行一个根, 向量化):  G(s) = Σ_i [R_i + λ_i(s)*max(s*c_i - R_i,0)] - s*C = 0
+%   R ny×4 氧化消耗, c ny×4 界面金属浓度, v_r 1×4, s_hi = max_i R_i/c_i (ny×1)。
+% G(ΣR/C) >= 0, G(s_hi) <= 0; 由 λ(2-λ) <= 1 得 G' <= Σ_active c_i - C < 0 (s < s_hi 时至少一个
+% 元素不在 active 集), 所以根唯一。二分 100 次: s_max 可比根大 1e9 倍 (某元素 c_i→0),
+% 60 次只剩 ~1e-9 相对精度, 会污染 numjac 的差分; 100 次在那种情况下也到 ~1e-21。
+C    = sum(c, 2);
+a    = sum(R, 2) ./ max(C, realmin);                % G(a) >= 0
+b    = max(s_hi, a);                                % G(b) <= 0
+for it = 1:100
+    m = 0.5*(a + b);
+    lam = m ./ max(m + v_r, realmin);
+    G = sum(R + lam .* max(m .* c - R, 0), 2) - m .* C;
+    pos = G > 0;
+    a(pos) = m(pos);  b(~pos) = m(~pos);
+end
+s = 0.5*(a + b);
 end
